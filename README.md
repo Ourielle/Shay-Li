@@ -9,16 +9,18 @@
 
 **Docs:** [Architecture](docs/ARCHITECTURE.md) · [Freemium plan](docs/FREEMIUM.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Git guide](docs/GIT_GUIDE.md)
 
-A Chrome extension I built because I got tired of people asking me what I want for my birthday and then buying the wrong thing anyway. The idea is simple — I browse online, I find stuff I actually want, I add it to my list, and then I send my friends/family a link so they can just... buy the right thing. No more guessing, no more gift receipts.
+A Chrome extension I built because I got tired of people asking me what I want for my birthday and then buying the wrong thing anyway. 
+The idea is simple: 
+I browse online, I find stuff I actually want, I add it to my list, and then I send my friends/family a link so they can just... buy the right thing. No more guessing!
 
 ---
 
 ## What it does
 
 - Adds a button to any product page so you can save it to your wishlist in one click
-- Captures the exact item details — title, price, image, and whatever options you had selected (size, colour, etc.)
+- Captures the exact item details: title, price, image, and whatever options you had selected (size, colour, etc.)
 - Stores everything in a real database so it syncs across devices
-- Lets you share a link with anyone — they see your wishlist in a nice webpage and can click straight through to buy the item
+- Lets you share a link with anyone - they see your wishlist in a nice webpage and can click straight through to buy the item
 - Automatically checks every few hours if something goes out of stock and flags it
 - Sort your list by newest/oldest or by price
 - Share links are locked to their secret token, so nobody can browse other people's lists
@@ -31,16 +33,18 @@ Saving items will always be **free**. Sharing your list as a public web page wil
 
 ## Tech stack and how it was built
 
-The whole thing is a **Chrome Extension (Manifest V3)** — that's the current standard for Chrome extensions. No build tools, no frameworks, just vanilla JavaScript because I didn't want to overcomplicate it.
+The whole thing is a **Chrome Extension (Manifest V3)** 
+That's the current standard for Chrome extensions. 
+(No build tools, no frameworks, just vanilla JavaScript because I didn't want to overcomplicate it).
 
-**Backend — Supabase**
-I used [Supabase](https://supabase.com) as the database. It's basically a free hosted Postgres database with a REST API you can call directly from the browser. I used it for storing cart items and for the sharing logic. Row Level Security (RLS) policies on the database mean users can only see their own data, unless they've turned sharing on.
+**Backend - Supabase**
+I used [Supabase](https://supabase.com) as the database. A free hosted Postgres database with a REST API you can call directly from the browser. I used it for storing cart items and for the sharing logic. Row Level Security (RLS) policies on the database mean users can only see their own data, unless they've turned sharing on.
 
 **Chrome Extension APIs used:**
-- `chrome.storage.local` — for storing the login session locally
-- `chrome.alarms` — to schedule the stock-checking in the background every 6 hours
-- `chrome.scripting` — to inject the content script and talk to the active tab
-- `chrome.tabs` — to detect what page the user is on
+- `chrome.storage.local`  for storing the login session locally
+- `chrome.alarms`  to schedule the stock-checking in the background every 6 hours
+- `chrome.scripting`  to inject the content script and talk to the active tab
+- `chrome.tabs`  to detect what page the user is on
 
 **Product detection (content.js)**
 When the extension loads on a page, it tries a few different methods to find product info:
@@ -48,16 +52,16 @@ When the extension loads on a page, it tries a few different methods to find pro
 2. OpenGraph meta tags (`og:title`, `og:image`, `og:price:amount`)
 3. CSS selector fallbacks for common patterns on sites like Amazon and Shopify
 
-It also tries to detect whatever options the user has already selected — like if you've picked size M and the colour blue, those get saved with the item so whoever buys it gets it right.
+It also tries to detect whatever options the user has already selected, like if you've picked size M and the colour blue, those get saved with the item so whoever buys it gets it right.
 
 **Share page (share/index.html)**
-This is just a single HTML file that queries Supabase directly using the public anon key (which is safe — Supabase's security rules only allow read access to carts that have sharing turned on). It can be hosted anywhere static — Netlify, GitHub Pages, etc.
+This is just a single HTML file that queries Supabase directly using the public anon key (which is safe - Supabase's security rules only allow read access to carts that have sharing turned on). It can be hosted anywhere static - Netlify, GitHub Pages, etc.
 
 **Resources I referenced:**
-- [Chrome Extensions documentation](https://developer.chrome.com/docs/extensions/mv3/) — for Manifest V3 APIs
-- [Supabase docs](https://supabase.com/docs) — for the REST API and RLS policies
-- [Schema.org Product spec](https://schema.org/Product) — for understanding JSON-LD product data
-- [MDN Web Docs](https://developer.mozilla.org) — general JS reference throughout
+- [Chrome Extensions documentation](https://developer.chrome.com/docs/extensions/mv3/) - for Manifest V3 APIs
+- [Supabase docs](https://supabase.com/docs) - for the REST API and RLS policies
+- [Schema.org Product spec](https://schema.org/Product) - for understanding JSON-LD product data
+- [MDN Web Docs](https://developer.mozilla.org) - general JS reference throughout
 
 ---
 
@@ -86,7 +90,7 @@ Open `icons/generate-icons.html` in Chrome, click the button, and move the three
 1. Go to `chrome://extensions`
 2. Turn on **Developer mode** (top right)
 3. Click **Load unpacked** and select the `shay-li-extension` folder
-4. Done — the icon shows up in the toolbar
+4. Done - the icon shows up in the toolbar
 
 ---
 
@@ -98,12 +102,12 @@ This is the main point of the whole thing.
 2. Toggle **"Share my list"** on
 3. Click **🔗 Copy link** and send it to whoever you want
 
-They don't need the extension. They just open the link in their browser and see your wishlist — photos, prices, sizes, everything. Each item has a **"Buy this as a gift"** button that takes them directly to the right page on the right website so they can purchase it.
+They don't need the extension. They just open the link in their browser and see your wishlist - photos, prices, sizes, everything. Each item has a **"Buy this as a gift"** button that takes them directly to the right page on the right website so they can purchase it.
 
 **To make the share link work you need to deploy the share page first:**
 
-Option A — drag the `share/` folder to [netlify.com](https://netlify.com) (free, takes 30 seconds)\
-Option B — push it to a GitHub repo and enable GitHub Pages
+Option A - drag the `share/` folder to [netlify.com](https://netlify.com) (free, takes 30 seconds)\
+Option B - push it to a GitHub repo and enable GitHub Pages
 
 Once deployed, open `lib/config.js` and update this line with the URL you got:
 ```js
@@ -117,7 +121,7 @@ Also add your Supabase credentials to the two lines at the bottom of `share/inde
 ## Using the extension day-to-day
 
 **Adding something:**
-Go to any product page, pick your size/colour/whatever, then either click the pink **"Add to Shay-Li"** button that appears in the corner of the page, or click the toolbar icon. The extension fills in the details automatically — you can edit them before saving if it got something wrong.
+Go to any product page, pick your size/colour/whatever, then either click the pink **"Add to Shay-Li"** button that appears in the corner of the page, or click the toolbar icon. The extension fills in the details automatically - you can edit them before saving if it got something wrong.
 
 **Sorting your list:**
 Use the dropdown in the popup to sort by newest, oldest, price low to high, or price high to low. The share page has the same sorting options so your friends can sort by price too (useful if they have a budget).
