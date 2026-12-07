@@ -496,3 +496,28 @@ input:focus, .modal-input:focus {
   from { opacity: 0; transform: translateX(-50%) translateY(8px); }
   to   { opacity: 1; transform: translateX(-50%) translateY(0); }
 }
+
+/* ── Freemium upgrade hint ─────────────────────────────────────────────── */
+.upgrade-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 6px 14px 4px;
+  padding: 8px 10px;
+  font-size: 12px;
+  border-radius: 10px;
+  background: var(--pink-pale, #FFF0F7);
+  color: var(--text, #1a1a2e);
+}
+.btn-upgrade {
+  flex-shrink: 0;
+  border: none;
+  border-radius: 50px;
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+  cursor: pointer;
+  background: linear-gradient(135deg, #E91E8C, #FF6B9D);
+}

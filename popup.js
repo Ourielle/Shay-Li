@@ -1,8 +1,8 @@
-import {
-  signIn, signUp, signOut, getSession,
-  dbGet, dbInsert, dbUpdate, dbDelete,
-  SUPABASE_URL, SUPABASE_ANON_KEY,
-} from './lib/supabase.js';
+import { signIn, signUp, signOut, getSession } from './lib/supabase.js';
+import { getOrCreateCart, listItems, addItem, removeItem, setSharing } from './lib/cart-api.js';
+import { getPlan } from './lib/plan.js';
+import { SHARE_PAGE_URL, UPGRADE_URL } from './lib/config.js';
+import { formatPrice, escHtml, safeUrl, sortItems, attachImageFallback } from './lib/utils.js';
 
 // ── State ─────────────────────────────────────────────────────────────────────
 
@@ -12,6 +12,7 @@ let items = [];        // cart_items array
 let currentProduct = null; // scraped from active tab
 let sortOrder = 'newest';
 let authMode = 'login';
+let plan = { plan: 'pro', canShare: true };
 
 // ── Boot ──────────────────────────────────────────────────────────────────────
 
@@ -51,13 +52,20 @@ $('auth-form').addEventListener('submit', async (e) => {
     data = await signIn(email, password);
   } else {
     data = await signUp(email, password);
-    if (!data.error) {
+    if (!data.error && !data.msg) {
       data = await signIn(email, password);
+      // Supabase projects with "Confirm email" on won't let you sign in yet.
+      if (data.error_code === 'email_not_confirmed') {
+        showError('auth-error', 'Check your inbox to confirm your email, then sign in.');
+        btn.disabled = false;
+        btn.textContent = 'Create Account';
+        return;
+      }
     }
   }
 
-  if (data.error || data.msg) {
-    showError('auth-error', data.error?.message || data.msg || 'Something went wrong');
+  if (!data.access_token) {
+    showError('auth-error', data.error_description || data.error?.message || data.msg || 'Something went wrong');
     btn.disabled = false;
     btn.textContent = authMode === 'login' ? 'Sign In' : 'Create Account';
     return;
@@ -90,19 +98,11 @@ $('btn-signout').addEventListener('click', async () => {
 
 async function loadCart() {
   try {
-    // Get or create the user's cart
-    let carts = await dbGet('carts', `user_id=eq.${session.user.id}&select=id,share_token,sharing_on,name`);
-    if (!carts?.length) {
-      const created = await dbInsert('carts', { user_id: session.user.id, name: 'My Wishlist' });
-      cart = created[0];
-    } else {
-      cart = carts[0];
-    }
-
-    // Sync sharing toggle
-    $('sharing-toggle').checked = cart.sharing_on;
-    if (cart.sharing_on) show('btn-copy-link');
-    else hide('btn-copy-link');
+    [cart, plan] = await Promise.all([
+      getOrCreateCart(session.user.id),
+      getPlan(session.user.id),
+    ]);
+    syncShareUi();
 
     await loadItems();
   } catch (e) {
@@ -112,11 +112,7 @@ async function loadCart() {
 
 async function loadItems() {
   try {
-    const result = await dbGet(
-      'cart_items',
-      `cart_id=eq.${cart.id}&select=*&order=added_at.desc`
-    );
-    items = Array.isArray(result) ? result : [];
+    items = await listItems(cart.id);
   } catch (e) {
     console.error('[Shay-Li] loadItems error:', e);
     items = [];
@@ -131,7 +127,7 @@ async function scrapeCurrentTab() {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (!tab?.id || tab.url?.startsWith('chrome')) return;
 
-    const results = await chrome.scripting.executeScript({
+    await chrome.scripting.executeScript({
       target: { tabId: tab.id },
       files: ['content.js'],
     }).catch(() => null);
@@ -207,6 +203,7 @@ function closeModal() {
 $('modal-save').addEventListener('click', async () => {
   const title = $('modal-title-input').value.trim();
   if (!title) { showError('modal-error', 'Please enter a product name'); return; }
+  if (!cart || !currentProduct) { showError('modal-error', 'Still loading — try again in a second.'); return; }
 
   const btn = $('modal-save');
   btn.disabled = true;
@@ -214,8 +211,7 @@ $('modal-save').addEventListener('click', async () => {
   hideEl($('modal-error'));
 
   try {
-    await dbInsert('cart_items', {
-      cart_id: cart.id,
+    await addItem(cart.id, {
       url: currentProduct.url,
       title,
       price: parseFloat($('modal-price-input').value) || null,
@@ -239,7 +235,7 @@ $('modal-save').addEventListener('click', async () => {
 // ── Items rendering ───────────────────────────────────────────────────────────
 
 function renderItems() {
-  const sorted = sortItems([...items], sortOrder);
+  const sorted = sortItems(items, sortOrder);
   const list = $('items-list');
   list.innerHTML = '';
 
@@ -264,7 +260,7 @@ function buildItemCard(item) {
   card.className = `item-card${item.is_in_stock === false ? ' out-of-stock' : ''}`;
 
   const thumb = item.image_url
-    ? `<img class="item-thumb" src="${escHtml(item.image_url)}" alt="" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" /><div class="item-thumb-placeholder" style="display:none">🛍️</div>`
+    ? `<img class="item-thumb" src="${escHtml(safeUrl(item.image_url))}" alt="" loading="lazy" data-fallback />`
     : `<div class="item-thumb-placeholder">🛍️</div>`;
 
   const opts = Object.entries(item.selected_options || {});
@@ -280,18 +276,21 @@ function buildItemCard(item) {
       ${item.note ? `<div class="item-note">${escHtml(item.note)}</div>` : ''}
     </div>
     <div class="item-actions">
-      <a href="${escHtml(item.url)}" target="_blank" class="btn-open">Open ↗</a>
-      <button class="btn-delete" title="Remove" data-id="${item.id}">✕</button>
+      <a href="${escHtml(safeUrl(item.url))}" target="_blank" rel="noopener noreferrer" class="btn-open">Open ↗</a>
+      <button class="btn-delete" title="Remove" data-id="${escHtml(item.id)}">✕</button>
     </div>
   `;
 
   card.querySelector('.btn-delete').addEventListener('click', () => deleteItem(item.id));
+  attachImageFallback(card, 'item-thumb-placeholder');
+  // TODO(you): add an "Edit" button here that opens the modal pre-filled with
+  // this item and saves with updateItem() — see ROADMAP.md, task 2.
   return card;
 }
 
 async function deleteItem(id) {
   try {
-    await dbDelete('cart_items', `id=eq.${id}`);
+    await removeItem(id);
     items = items.filter(i => i.id !== id);
     renderItems();
     toast('Removed from wishlist');
@@ -302,15 +301,6 @@ async function deleteItem(id) {
 
 // ── Sorting ───────────────────────────────────────────────────────────────────
 
-function sortItems(arr, order) {
-  switch (order) {
-    case 'oldest':    return arr.sort((a, b) => new Date(a.added_at) - new Date(b.added_at));
-    case 'price-asc': return arr.sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity));
-    case 'price-desc':return arr.sort((a, b) => (b.price ?? -Infinity) - (a.price ?? -Infinity));
-    default:          return arr.sort((a, b) => new Date(b.added_at) - new Date(a.added_at));
-  }
-}
-
 $('sort-select').addEventListener('change', (e) => {
   sortOrder = e.target.value;
   renderItems();
@@ -320,10 +310,15 @@ $('sort-select').addEventListener('change', (e) => {
 
 $('sharing-toggle').addEventListener('change', async (e) => {
   const on = e.target.checked;
+  if (on && !plan.canShare) {
+    e.target.checked = false;
+    show('upgrade-hint');
+    return;
+  }
   try {
-    await dbUpdate('carts', `id=eq.${cart.id}`, { sharing_on: on });
+    await setSharing(cart.id, on);
     cart.sharing_on = on;
-    if (on) show('btn-copy-link'); else hide('btn-copy-link');
+    syncShareUi();
     toast(on ? 'Sharing enabled' : 'Sharing disabled');
   } catch (_) {
     e.target.checked = !on; // revert
@@ -332,31 +327,21 @@ $('sharing-toggle').addEventListener('change', async (e) => {
 });
 
 $('btn-copy-link').addEventListener('click', () => {
-  const { sharePageUrl } = getConfig();
-  const link = `${sharePageUrl}?cart=${cart.share_token}`;
+  const link = `${SHARE_PAGE_URL}?cart=${encodeURIComponent(cart.share_token)}`;
   navigator.clipboard.writeText(link).then(() => toast('Link copied! 🔗'));
 });
 
-function getConfig() {
-  return { sharePageUrl: 'https://effortless-tiramisu-1ea304.netlify.app/index.html' };
+$('btn-upgrade').addEventListener('click', () => {
+  chrome.tabs.create({ url: UPGRADE_URL });
+});
+
+function syncShareUi() {
+  $('sharing-toggle').checked = !!cart.sharing_on;
+  if (cart.sharing_on) show('btn-copy-link'); else hide('btn-copy-link');
+  if (plan.canShare) hide('upgrade-hint');
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-
-function formatPrice(price, currency = 'USD') {
-  const symbols = { USD: '$', EUR: '€', GBP: '£', ILS: '₪', JPY: '¥', CAD: 'CA$', AUD: 'A$' };
-  const sym = symbols[currency] || currency + ' ';
-  return `${sym}${parseFloat(price).toFixed(currency === 'JPY' ? 0 : 2)}`;
-}
-
-function escHtml(str) {
-  if (!str) return '';
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
 
 function $(id) { return document.getElementById(id); }
 function show(id) { typeof id === 'string' ? $(id).classList.remove('hidden') : id.classList.remove('hidden'); }

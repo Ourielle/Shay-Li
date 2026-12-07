@@ -1,14 +1,14 @@
-import {
-  signIn, signOut, getSession,
-  dbGet, dbInsert, dbUpdate, dbDelete,
-} from './lib/supabase.js';
-
-const SHARE_PAGE = 'https://effortless-tiramisu-1ea304.netlify.app/index.html';
+import { signIn, signOut, getSession } from './lib/supabase.js';
+import { getOrCreateCart, listItems, removeItem, setSharing } from './lib/cart-api.js';
+import { getPlan } from './lib/plan.js';
+import { SHARE_PAGE_URL, UPGRADE_URL } from './lib/config.js';
+import { formatPrice, escHtml, safeUrl, relativeDate, sortItems, attachImageFallback } from './lib/utils.js';
 
 let session = null;
 let cart    = null;
 let items   = [];
 let sort    = 'newest';
+let plan    = { plan: 'pro', canShare: true };
 
 // ── Boot ─────────────────────────────────────────────────────────────────────
 
@@ -31,8 +31,8 @@ $('auth-form').addEventListener('submit', async (e) => {
   hide('auth-error');
 
   const data = await signIn($('email').value.trim(), $('password').value);
-  if (data.error) {
-    showErr(data.error.message || 'Sign in failed');
+  if (!data.access_token) {
+    showErr(data.error_description || data.error?.message || data.msg || 'Sign in failed');
     btn.disabled = false; btn.textContent = 'Sign In';
     return;
   }
@@ -51,13 +51,10 @@ $('btn-signout').addEventListener('click', async () => {
 
 async function loadCart() {
   try {
-    let carts = await dbGet('carts', `user_id=eq.${session.user.id}&select=id,share_token,sharing_on,name`);
-    if (!carts?.length) {
-      const created = await dbInsert('carts', { user_id: session.user.id, name: 'My Wishlist' });
-      cart = created[0];
-    } else {
-      cart = carts[0];
-    }
+    [cart, plan] = await Promise.all([
+      getOrCreateCart(session.user.id),
+      getPlan(session.user.id),
+    ]);
 
     $('sharing-toggle').checked = !!cart.sharing_on;
     cart.sharing_on ? show('btn-copy-link') : hide('btn-copy-link');
@@ -70,8 +67,7 @@ async function loadCart() {
 
 async function loadItems() {
   try {
-    const result = await dbGet('cart_items', `cart_id=eq.${cart.id}&select=*&order=added_at.desc`);
-    items = Array.isArray(result) ? result : [];
+    items = await listItems(cart.id);
   } catch (e) {
     console.error('[Shay-Li] loadItems:', e);
     items = [];
@@ -82,7 +78,7 @@ async function loadItems() {
 // ── Render ────────────────────────────────────────────────────────────────────
 
 function render() {
-  const sorted = sortItems([...items], sort);
+  const sorted = sortItems(items, sort);
   const grid   = $('grid');
   grid.innerHTML = '';
 
@@ -100,8 +96,7 @@ function buildCard(item) {
   card.className = `card${item.is_in_stock === false ? ' out-of-stock' : ''}`;
 
   const img = item.image_url
-    ? `<img class="card-img" src="${esc(item.image_url)}" alt="" loading="lazy"
-          onerror="this.parentElement.innerHTML='<div class=card-img-placeholder>🛍️</div>'" />`
+    ? `<img class="card-img" src="${esc(safeUrl(item.image_url))}" alt="" loading="lazy" data-fallback />`
     : `<div class="card-img-placeholder">🛍️</div>`;
 
   const opts = Object.entries(item.selected_options || {});
@@ -120,21 +115,22 @@ function buildCard(item) {
       ${item.price ? `<div class="card-price">${fmtPrice(item.price, item.currency)}</div>` : ''}
       ${optsHtml}
       ${item.note ? `<div class="card-note">"${esc(item.note)}"</div>` : ''}
-      <div class="card-date">Added ${relDate(item.added_at)}</div>
+      <div class="card-date">Added ${relativeDate(item.added_at)}</div>
     </div>
     <div class="card-actions">
-      <a href="${esc(item.url)}" target="_blank" class="btn-open">Open item ↗</a>
-      <button class="btn-delete" data-id="${item.id}" title="Remove">✕</button>
+      <a href="${esc(safeUrl(item.url))}" target="_blank" rel="noopener noreferrer" class="btn-open">Open item ↗</a>
+      <button class="btn-delete" data-id="${esc(item.id)}" title="Remove">✕</button>
     </div>
   `;
 
   card.querySelector('.btn-delete').addEventListener('click', () => deleteItem(item.id));
+  attachImageFallback(card, 'card-img-placeholder');
   return card;
 }
 
 async function deleteItem(id) {
   try {
-    await dbDelete('cart_items', `id=eq.${id}`);
+    await removeItem(id);
     items = items.filter(i => i.id !== id);
     render();
     toast('Removed from wishlist');
@@ -152,21 +148,19 @@ document.querySelectorAll('.sort-btn').forEach(btn => {
   });
 });
 
-function sortItems(arr, order) {
-  switch (order) {
-    case 'oldest':    return arr.sort((a,b) => new Date(a.added_at) - new Date(b.added_at));
-    case 'price-asc': return arr.sort((a,b) => (a.price ?? Infinity) - (b.price ?? Infinity));
-    case 'price-desc':return arr.sort((a,b) => (b.price ?? -Infinity) - (a.price ?? -Infinity));
-    default:          return arr.sort((a,b) => new Date(b.added_at) - new Date(a.added_at));
-  }
-}
-
 // ── Sharing ───────────────────────────────────────────────────────────────────
 
 $('sharing-toggle').addEventListener('change', async (e) => {
   const on = e.target.checked;
+  if (on && !plan.canShare) {
+    e.target.checked = false;
+    if (confirm('Sharing your list as a web page is a Pro feature. Upgrade now?')) {
+      window.open(UPGRADE_URL, '_blank', 'noopener');
+    }
+    return;
+  }
   try {
-    await dbUpdate('carts', `id=eq.${cart.id}`, { sharing_on: on });
+    await setSharing(cart.id, on);
     cart.sharing_on = on;
     on ? show('btn-copy-link') : hide('btn-copy-link');
     toast(on ? 'Sharing enabled' : 'Sharing disabled');
@@ -177,7 +171,7 @@ $('sharing-toggle').addEventListener('change', async (e) => {
 });
 
 $('btn-copy-link').addEventListener('click', () => {
-  const link = `${SHARE_PAGE}?cart=${cart.share_token}`;
+  const link = `${SHARE_PAGE_URL}?cart=${encodeURIComponent(cart.share_token)}`;
   navigator.clipboard.writeText(link).then(() => toast('Link copied! 🔗'));
 });
 
@@ -188,21 +182,8 @@ function show(id) { $(id).classList.remove('hidden'); }
 function hide(id) { $(id).classList.add('hidden'); }
 function showErr(msg) { const el = $('auth-error'); el.textContent = msg; el.classList.remove('hidden'); }
 
-function esc(s) {
-  return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-}
-function fmtPrice(price, currency = 'USD') {
-  const sym = { USD:'$', EUR:'€', GBP:'£', ILS:'₪', JPY:'¥', CAD:'CA$', AUD:'A$' }[currency] ?? currency + ' ';
-  return `${sym}${parseFloat(price).toFixed(currency === 'JPY' ? 0 : 2)}`;
-}
-function relDate(iso) {
-  const d = Math.floor((Date.now() - new Date(iso)) / 86400000);
-  if (d === 0) return 'today';
-  if (d === 1) return 'yesterday';
-  if (d < 7)   return `${d} days ago`;
-  if (d < 30)  return `${Math.floor(d/7)} weeks ago`;
-  return new Date(iso).toLocaleDateString();
-}
+const esc = escHtml;
+const fmtPrice = formatPrice;
 
 let toastTimer;
 function toast(msg) {
