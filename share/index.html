@@ -251,6 +251,12 @@
   <p>This link may have expired or sharing may have been turned off.<br/>Ask for a new link!</p>
 </div>
 
+<div id="state-locked" class="state-msg" style="display:none">
+  <div class="icon">🔒</div>
+  <h2>This wishlist isn't public right now</h2>
+  <p>The owner needs Shay-Li Pro to share their list as a page.<br/>Ask them to send you the items directly!</p>
+</div>
+
 <div id="state-empty" class="state-msg" style="display:none">
   <div class="icon">🛒</div>
   <h2>Nothing here yet</h2>
@@ -279,22 +285,15 @@
     if (!shareToken) { showState('error'); return; }
 
     try {
-      // 1. Find the cart by share_token
-      const cartRes = await apiFetch(
-        `carts?share_token=eq.${encodeURIComponent(shareToken)}&sharing_on=eq.true&select=id,name`
-      );
-      if (!cartRes.length) { showState('error'); return; }
-      const cart = cartRes[0];
+      const cart = await fetchSharedCart(shareToken);
+      if (!cart) { showState('error'); return; }
+      if (cart.locked) { showState('locked'); return; }
 
       document.title = `${cart.name} — Shay-Li`;
       document.getElementById('hero-title').innerHTML =
         `<span>${escHtml(cart.name)}</span>`;
 
-      // 2. Load items
-      const itemsRes = await apiFetch(
-        `cart_items?cart_id=eq.${cart.id}&select=*`
-      );
-      allItems = itemsRes || [];
+      allItems = cart.items || [];
 
       document.getElementById('count').textContent = allItems.length;
 
@@ -320,7 +319,7 @@
     div.className = `card${item.is_in_stock === false ? ' out-of-stock' : ''}`;
 
     const imgContent = item.image_url
-      ? `<img class="card-img" src="${escHtml(item.image_url)}" alt="" loading="lazy" onerror="this.parentElement.innerHTML='<div class=card-img-placeholder>🛍️</div>'" />`
+      ? `<img class="card-img" src="${escHtml(safeUrl(item.image_url))}" alt="" loading="lazy" />`
       : `<div class="card-img-placeholder">🛍️</div>`;
 
     const opts = Object.entries(item.selected_options || {});
@@ -346,10 +345,16 @@
         ${note}
         ${date}
       </div>
-      <a href="${escHtml(item.url)}" target="_blank" rel="noopener" class="btn-gift">
+      <a href="${escHtml(safeUrl(item.url))}" target="_blank" rel="noopener noreferrer" class="btn-gift">
         🎁 Buy this as a gift
       </a>
     `;
+    const img = div.querySelector('img.card-img');
+    img?.addEventListener('error', () => {
+      img.outerHTML = '<div class="card-img-placeholder">🛍️</div>';
+    }, { once: true });
+    // TODO(you): "I'm buying this" button so two people don't buy the same
+    // gift — see ROADMAP.md, task 4.
     return div;
   }
 
@@ -375,6 +380,26 @@
 
   // ── Helpers ───────────────────────────────────────────────────────────────
 
+  // Preferred: the get_shared_cart() function from supabase/002 (only returns
+  // the cart whose exact token you have). Falls back to the old table query
+  // until that migration has been run, so deploying this page never breaks.
+  async function fetchSharedCart(token) {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/get_shared_cart`, {
+      method: 'POST',
+      headers: { 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_token: token }),
+    });
+    if (res.ok) return res.json(); // null when the token doesn't match
+    if (res.status !== 404) throw new Error(await res.text());
+
+    const carts = await apiFetch(
+      `carts?share_token=eq.${encodeURIComponent(token)}&sharing_on=eq.true&select=id,name`
+    );
+    if (!carts.length) return null;
+    const items = await apiFetch(`cart_items?cart_id=eq.${carts[0].id}&select=*`);
+    return { name: carts[0].name, items };
+  }
+
   async function apiFetch(path) {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
       headers: { 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
@@ -385,8 +410,8 @@
 
   function showState(state) {
     document.getElementById('state-loading').style.display = 'none';
-    if (state === 'error') {
-      document.getElementById('state-error').style.display = '';
+    if (state === 'error' || state === 'locked') {
+      document.getElementById(`state-${state}`).style.display = '';
     } else if (state === 'empty') {
       document.getElementById('hero').style.display = '';
       document.getElementById('state-empty').style.display = '';
@@ -404,7 +429,14 @@
 
   function escHtml(str) {
     if (!str) return '';
-    return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  }
+
+  function safeUrl(url) {
+    try {
+      const u = new URL(url);
+      return u.protocol === 'http:' || u.protocol === 'https:' ? u.href : '#';
+    } catch { return '#'; }
   }
 
   function relativeDate(iso) {
