@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shay-Li</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+
+<!-- ── AUTH SCREEN ──────────────────────────────────────────────────────── -->
+<div id="auth-screen" class="screen">
+  <div class="auth-logo">
+    <img src="icons/icon128.png" alt="Shay-Li" />
+    <h1>Shay-Li</h1>
+    <p>Your personal wishlist</p>
+  </div>
+
+  <div class="tabs auth-tabs">
+    <button class="tab active" data-tab="login">Sign In</button>
+    <button class="tab" data-tab="signup">Create Account</button>
+  </div>
+
+  <form id="auth-form">
+    <div class="field">
+      <label for="email">Email</label>
+      <input type="email" id="email" placeholder="you@example.com" required />
+    </div>
+    <div class="field">
+      <label for="password">Password</label>
+      <input type="password" id="password" placeholder="••••••••" required />
+    </div>
+    <div id="auth-error" class="error-msg hidden"></div>
+    <button type="submit" class="btn-primary" id="auth-submit">Sign In</button>
+  </form>
+</div>
+
+<!-- ── MAIN SCREEN ──────────────────────────────────────────────────────── -->
+<div id="main-screen" class="screen hidden">
+
+  <!-- Header -->
+  <header class="header">
+    <div class="header-left">
+      <img src="icons/icon48.png" alt="" class="header-logo" />
+      <span class="header-title">Shay-Li</span>
+    </div>
+    <button id="btn-signout" class="icon-btn" title="Sign out">⎋</button>
+  </header>
+
+  <!-- Add Product Banner (shown when on a product page) -->
+  <div id="add-banner" class="add-banner hidden">
+    <div class="add-banner-info">
+      <img id="banner-img" src="" alt="" class="banner-thumb" />
+      <div class="banner-text">
+        <div id="banner-title" class="banner-product-title"></div>
+        <div id="banner-price" class="banner-product-price"></div>
+        <div id="banner-options" class="banner-product-options"></div>
+      </div>
+    </div>
+    <button id="btn-add-item" class="btn-add">+ Add to Wishlist</button>
+  </div>
+
+  <!-- Cart header -->
+  <div class="cart-header">
+    <span class="cart-count-label">My Wishlist <span id="item-count" class="badge">0</span></span>
+    <div class="cart-header-right">
+      <select id="sort-select" class="sort-select">
+        <option value="newest">Newest first</option>
+        <option value="oldest">Oldest first</option>
+        <option value="price-asc">Price: low → high</option>
+        <option value="price-desc">Price: high → low</option>
+      </select>
+      <button id="btn-full-list" class="btn-fulllist" title="Open full list">⤢</button>
+    </div>
+  </div>
+
+  <!-- Share bar -->
+  <div class="share-bar">
+    <div class="share-toggle-wrap">
+      <label class="toggle-label">
+        <input type="checkbox" id="sharing-toggle" />
+        <span class="toggle-track"></span>
+        Share my list
+      </label>
+    </div>
+    <button id="btn-copy-link" class="btn-copy hidden" title="Copy share link">🔗 Copy link</button>
+  </div>
+
+  <!-- Items list -->
+  <div id="items-list" class="items-list">
+    <div id="empty-state" class="empty-state hidden">
+      <div class="empty-icon">🛍️</div>
+      <p>Your wishlist is empty.<br/>Browse a product page to add items!</p>
+    </div>
+  </div>
+
+</div>
+
+<!-- ── ADD ITEM MODAL ────────────────────────────────────────────────────── -->
+<div id="modal-overlay" class="modal-overlay hidden">
+  <div class="modal">
+    <button class="modal-close" id="modal-close">✕</button>
+    <h2 class="modal-title">Add to Wishlist</h2>
+
+    <div class="modal-preview">
+      <img id="modal-img" src="" alt="" class="modal-thumb" />
+      <div>
+        <div id="modal-site" class="modal-site"></div>
+        <input id="modal-title-input" class="modal-input" placeholder="Product name" />
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Price</label>
+      <div class="price-row">
+        <select id="modal-currency" class="currency-select">
+          <option>USD</option><option>EUR</option><option>GBP</option>
+          <option>ILS</option><option>JPY</option><option>CAD</option>
+          <option>AUD</option>
+        </select>
+        <input id="modal-price-input" class="modal-input" type="number" step="0.01" min="0" placeholder="0.00" />
+      </div>
+    </div>
+
+    <div id="modal-options-section" class="field">
+      <label>Selected options</label>
+      <div id="modal-options-list" class="options-chips"></div>
+    </div>
+
+    <div class="field">
+      <label>Note (optional)</label>
+      <input id="modal-note" class="modal-input" placeholder="e.g. size M, the blue one…" />
+    </div>
+
+    <div id="modal-error" class="error-msg hidden"></div>
+    <button id="modal-save" class="btn-primary">Save to Wishlist</button>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast" class="toast hidden"></div>
+
+<script type="module" src="popup.js"></script>
+</body>
+</html>

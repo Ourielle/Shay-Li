@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shay-Li Wishlist</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --pink:       #E91E8C;
+      --pink-light: #FF6B9D;
+      --pink-pale:  #FFF0F7;
+      --text:       #1a1a2e;
+      --text-muted: #888;
+      --border:     #f0e6ec;
+      --bg:         #fafafa;
+      --red:        #e53935;
+      --radius:     14px;
+      --shadow:     0 4px 20px rgba(0,0,0,0.08);
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    a { color: inherit; }
+
+    /* ── Header ── */
+    .site-header {
+      background: #fff;
+      border-bottom: 1.5px solid var(--border);
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .logo-text {
+      font-size: 22px;
+      font-weight: 900;
+      background: linear-gradient(135deg, var(--pink), var(--pink-light));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .logo-tagline { font-size: 13px; color: var(--text-muted); margin-left: auto; }
+
+    /* ── Hero ── */
+    .hero {
+      background: linear-gradient(135deg, #fff 50%, var(--pink-pale));
+      padding: 48px 24px 36px;
+      text-align: center;
+    }
+    .hero-emoji { font-size: 52px; margin-bottom: 12px; }
+    .hero h1 { font-size: 28px; font-weight: 800; }
+    .hero h1 span { color: var(--pink); }
+    .hero p { color: var(--text-muted); font-size: 15px; margin-top: 8px; line-height: 1.6; }
+
+    /* ── Sort bar ── */
+    .controls {
+      max-width: 960px;
+      margin: 24px auto 0;
+      padding: 0 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .item-count-label { font-weight: 700; font-size: 15px; }
+    .item-count-label span { color: var(--pink); }
+    .sort-group { display: flex; gap: 8px; }
+    .sort-btn {
+      padding: 7px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 20px;
+      background: #fff;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s;
+      color: var(--text-muted);
+    }
+    .sort-btn.active {
+      background: var(--pink);
+      color: #fff;
+      border-color: var(--pink);
+      font-weight: 700;
+    }
+    .sort-btn:hover:not(.active) { border-color: var(--pink-light); color: var(--pink); }
+
+    /* ── Grid ── */
+    .grid {
+      max-width: 960px;
+      margin: 20px auto 60px;
+      padding: 0 20px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 20px;
+    }
+
+    /* ── Card ── */
+    .card {
+      background: #fff;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      transition: transform 0.15s, box-shadow 0.15s;
+      display: flex;
+      flex-direction: column;
+    }
+    .card:hover { transform: translateY(-3px); box-shadow: 0 8px 30px rgba(233,30,140,0.12); }
+    .card.out-of-stock { opacity: 0.6; }
+
+    .card-img-wrap {
+      position: relative;
+      aspect-ratio: 4/3;
+      background: var(--pink-pale);
+      overflow: hidden;
+    }
+    .card-img {
+      width: 100%; height: 100%;
+      object-fit: cover;
+      transition: transform 0.3s;
+    }
+    .card:hover .card-img { transform: scale(1.04); }
+    .card-img-placeholder {
+      width: 100%; height: 100%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 56px;
+    }
+    .out-of-stock-badge {
+      position: absolute;
+      top: 10px; left: 10px;
+      background: var(--red);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 20px;
+    }
+
+    .card-body { padding: 14px 16px 16px; flex: 1; display: flex; flex-direction: column; }
+    .card-site { font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 5px; }
+    .card-title { font-size: 14px; font-weight: 700; line-height: 1.45; flex: 1; }
+    .card-price { font-size: 18px; font-weight: 800; color: var(--pink); margin-top: 8px; }
+    .card-options {
+      display: flex; flex-wrap: wrap; gap: 5px;
+      margin-top: 8px;
+    }
+    .card-opt {
+      background: var(--pink-pale);
+      color: var(--pink);
+      border: 1px solid #f5c6e0;
+      border-radius: 20px;
+      padding: 2px 9px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .card-note { font-size: 12px; color: var(--text-muted); margin-top: 7px; font-style: italic; }
+    .card-date { font-size: 11px; color: #bbb; margin-top: 6px; }
+
+    .btn-gift {
+      display: block;
+      margin: 14px 16px 16px;
+      padding: 12px;
+      background: linear-gradient(135deg, var(--pink), var(--pink-light));
+      color: #fff;
+      text-align: center;
+      font-size: 14px;
+      font-weight: 700;
+      border-radius: 10px;
+      text-decoration: none;
+      transition: opacity 0.15s;
+    }
+    .btn-gift:hover { opacity: 0.88; }
+
+    /* ── Loading / empty / error ── */
+    .state-msg {
+      text-align: center;
+      padding: 80px 20px;
+      color: var(--text-muted);
+    }
+    .state-msg .icon { font-size: 52px; margin-bottom: 16px; }
+    .state-msg h2 { font-size: 20px; font-weight: 700; color: var(--text); margin-bottom: 8px; }
+    .state-msg p  { font-size: 14px; line-height: 1.7; }
+
+    .spinner {
+      width: 40px; height: 40px;
+      border: 3px solid var(--border);
+      border-top-color: var(--pink);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      margin: 0 auto 16px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Footer ── */
+    footer {
+      text-align: center;
+      padding: 24px;
+      font-size: 12px;
+      color: var(--text-muted);
+      border-top: 1px solid var(--border);
+    }
+    footer a { color: var(--pink); text-decoration: none; font-weight: 600; }
+
+    @media (max-width: 480px) {
+      .hero h1 { font-size: 22px; }
+      .grid { grid-template-columns: 1fr; }
+      .sort-group { flex-wrap: wrap; }
+    }
+  </style>
+</head>
+<body>
+
+<header class="site-header">
+  <span class="logo-text">🛍 Shay-Li</span>
+  <span class="logo-tagline">A wishlist, shared with love</span>
+</header>
+
+<div id="hero" class="hero" style="display:none">
+  <div class="hero-emoji">🎁</div>
+  <h1 id="hero-title">Someone's <span>Wishlist</span></h1>
+  <p id="hero-sub">Here's exactly what they want — click any item to buy it for them.</p>
+</div>
+
+<div class="controls" id="controls" style="display:none">
+  <div class="item-count-label">
+    <span id="count">0</span> items
+  </div>
+  <div class="sort-group" id="sort-group">
+    <button class="sort-btn active" data-sort="newest">Newest</button>
+    <button class="sort-btn" data-sort="oldest">Oldest</button>
+    <button class="sort-btn" data-sort="price-asc">Price ↑</button>
+    <button class="sort-btn" data-sort="price-desc">Price ↓</button>
+  </div>
+</div>
+
+<div id="state-loading" class="state-msg">
+  <div class="spinner"></div>
+  <p>Loading wishlist…</p>
+</div>
+
+<div id="state-error" class="state-msg" style="display:none">
+  <div class="icon">😕</div>
+  <h2>Wishlist not found</h2>
+  <p>This link may have expired or sharing may have been turned off.<br/>Ask for a new link!</p>
+</div>
+
+<div id="state-empty" class="state-msg" style="display:none">
+  <div class="icon">🛒</div>
+  <h2>Nothing here yet</h2>
+  <p>This wishlist is empty — check back later!</p>
+</div>
+
+<div class="grid" id="grid"></div>
+
+<footer>
+  Made with ❤️ &nbsp;·&nbsp; <a href="#">Get the Shay-Li extension</a>
+</footer>
+
+<script>
+  // ── Config (update these to match your Supabase project) ─────────────────
+  const SUPABASE_URL      = 'https://skyphavkdkcbkiasscrr.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_xLT1pgimxVSEytwzKiIZSw_p2R8Hzar';
+  // ─────────────────────────────────────────────────────────────────────────
+
+  const params = new URLSearchParams(location.search);
+  const shareToken = params.get('cart');
+
+  let allItems = [];
+  let sortOrder = 'newest';
+
+  async function load() {
+    if (!shareToken) { showState('error'); return; }
+
+    try {
+      // 1. Find the cart by share_token
+      const cartRes = await apiFetch(
+        `carts?share_token=eq.${encodeURIComponent(shareToken)}&sharing_on=eq.true&select=id,name`
+      );
+      if (!cartRes.length) { showState('error'); return; }
+      const cart = cartRes[0];
+
+      document.title = `${cart.name} — Shay-Li`;
+      document.getElementById('hero-title').innerHTML =
+        `<span>${escHtml(cart.name)}</span>`;
+
+      // 2. Load items
+      const itemsRes = await apiFetch(
+        `cart_items?cart_id=eq.${cart.id}&select=*`
+      );
+      allItems = itemsRes || [];
+
+      document.getElementById('count').textContent = allItems.length;
+
+      if (!allItems.length) { showState('empty'); return; }
+
+      showState('loaded');
+      render();
+    } catch (e) {
+      console.error(e);
+      showState('error');
+    }
+  }
+
+  function render() {
+    const sorted = sortItems([...allItems], sortOrder);
+    const grid = document.getElementById('grid');
+    grid.innerHTML = '';
+    sorted.forEach(item => grid.appendChild(buildCard(item)));
+  }
+
+  function buildCard(item) {
+    const div = document.createElement('div');
+    div.className = `card${item.is_in_stock === false ? ' out-of-stock' : ''}`;
+
+    const imgContent = item.image_url
+      ? `<img class="card-img" src="${escHtml(item.image_url)}" alt="" loading="lazy" onerror="this.parentElement.innerHTML='<div class=card-img-placeholder>🛍️</div>'" />`
+      : `<div class="card-img-placeholder">🛍️</div>`;
+
+    const opts = Object.entries(item.selected_options || {});
+    const optsHtml = opts.length
+      ? `<div class="card-options">${opts.map(([k,v]) => `<span class="card-opt">${escHtml(k)}: ${escHtml(v)}</span>`).join('')}</div>`
+      : '';
+
+    const price = item.price ? `<div class="card-price">${formatPrice(item.price, item.currency)}</div>` : '';
+    const note  = item.note  ? `<div class="card-note">"${escHtml(item.note)}"</div>` : '';
+    const date  = `<div class="card-date">Added ${relativeDate(item.added_at)}</div>`;
+    const oos   = item.is_in_stock === false ? `<div class="out-of-stock-badge">Out of stock</div>` : '';
+
+    div.innerHTML = `
+      <div class="card-img-wrap">
+        ${imgContent}
+        ${oos}
+      </div>
+      <div class="card-body">
+        ${item.site_name ? `<div class="card-site">${escHtml(item.site_name)}</div>` : ''}
+        <div class="card-title">${escHtml(item.title || 'Untitled')}</div>
+        ${price}
+        ${optsHtml}
+        ${note}
+        ${date}
+      </div>
+      <a href="${escHtml(item.url)}" target="_blank" rel="noopener" class="btn-gift">
+        🎁 Buy this as a gift
+      </a>
+    `;
+    return div;
+  }
+
+  // ── Sorting ───────────────────────────────────────────────────────────────
+
+  function sortItems(arr, order) {
+    switch (order) {
+      case 'oldest':    return arr.sort((a,b) => new Date(a.added_at) - new Date(b.added_at));
+      case 'price-asc': return arr.sort((a,b) => (a.price ?? Infinity) - (b.price ?? Infinity));
+      case 'price-desc':return arr.sort((a,b) => (b.price ?? -Infinity) - (a.price ?? -Infinity));
+      default:          return arr.sort((a,b) => new Date(b.added_at) - new Date(a.added_at));
+    }
+  }
+
+  document.getElementById('sort-group').addEventListener('click', (e) => {
+    const btn = e.target.closest('.sort-btn');
+    if (!btn) return;
+    document.querySelectorAll('.sort-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    sortOrder = btn.dataset.sort;
+    render();
+  });
+
+  // ── Helpers ───────────────────────────────────────────────────────────────
+
+  async function apiFetch(path) {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+      headers: { 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  }
+
+  function showState(state) {
+    document.getElementById('state-loading').style.display = 'none';
+    if (state === 'error') {
+      document.getElementById('state-error').style.display = '';
+    } else if (state === 'empty') {
+      document.getElementById('hero').style.display = '';
+      document.getElementById('state-empty').style.display = '';
+    } else {
+      document.getElementById('hero').style.display = '';
+      document.getElementById('controls').style.display = '';
+    }
+  }
+
+  function formatPrice(price, currency = 'USD') {
+    const symbols = { USD:'$', EUR:'€', GBP:'£', ILS:'₪', JPY:'¥', CAD:'CA$', AUD:'A$' };
+    const sym = symbols[currency] || currency + ' ';
+    return `${sym}${parseFloat(price).toFixed(currency === 'JPY' ? 0 : 2)}`;
+  }
+
+  function escHtml(str) {
+    if (!str) return '';
+    return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  function relativeDate(iso) {
+    const diff = Date.now() - new Date(iso);
+    const days = Math.floor(diff / 86400000);
+    if (days === 0) return 'today';
+    if (days === 1) return 'yesterday';
+    if (days < 7)   return `${days} days ago`;
+    if (days < 30)  return `${Math.floor(days/7)} weeks ago`;
+    return new Date(iso).toLocaleDateString();
+  }
+
+  load();
+</script>
+</body>
+</html>
