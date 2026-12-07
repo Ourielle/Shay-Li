@@ -78,6 +78,7 @@ async function loadItems() {
 // ── Render ────────────────────────────────────────────────────────────────────
 
 function render() {
+  // TODO(you): filter `items` by a search box before sorting. See ROADMAP.md, task 3.
   const sorted = sortItems(items, sort);
   const grid   = $('grid');
   grid.innerHTML = '';

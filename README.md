@@ -1,4 +1,13 @@
-# Shay-Li
+# Shay-Li 🛍️
+
+> Save anything from any online store into one wishlist, then send people a link so they buy you the *right* thing.
+
+![Manifest V3](https://img.shields.io/badge/Chrome-Manifest%20V3-4285F4?logo=googlechrome&logoColor=white)
+![Vanilla JS](https://img.shields.io/badge/JavaScript-vanilla-F7DF1E?logo=javascript&logoColor=black)
+![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20RLS-3ECF8E?logo=supabase&logoColor=white)
+![Status](https://img.shields.io/badge/status-active%20development-E91E8C)
+
+**Docs:** [Architecture](docs/ARCHITECTURE.md) · [Freemium plan](docs/FREEMIUM.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Git guide](docs/GIT_GUIDE.md)
 
 A Chrome extension I built because I got tired of people asking me what I want for my birthday and then buying the wrong thing anyway. The idea is simple — I browse online, I find stuff I actually want, I add it to my list, and then I send my friends/family a link so they can just... buy the right thing. No more guessing, no more gift receipts.
 
@@ -12,6 +21,11 @@ A Chrome extension I built because I got tired of people asking me what I want f
 - Lets you share a link with anyone — they see your wishlist in a nice webpage and can click straight through to buy the item
 - Automatically checks every few hours if something goes out of stock and flags it
 - Sort your list by newest/oldest or by price
+- Share links are locked to their secret token, so nobody can browse other people's lists
+
+### Coming next: freemium
+
+Saving items will always be **free**. Sharing your list as a public web page will be part of **Shay-Li Pro**. The plan check runs inside the database, not just in the extension, so it can't be bypassed by editing the client. The design is in [docs/FREEMIUM.md](docs/FREEMIUM.md).
 
 ---
 
@@ -52,9 +66,12 @@ This is just a single HTML file that queries Supabase directly using the public 
 ### 1. Database (Supabase)
 
 1. Create a free account at [supabase.com](https://supabase.com) and make a new project
-2. Go to **SQL Editor** in the left sidebar, paste in the contents of `supabase-schema.sql`, and click **Run**
+2. Go to **SQL Editor** in the left sidebar and run the files in `supabase/` **in order**:
+   - `001_initial_schema.sql`: tables and owner policies
+   - `002_secure_share_links.sql`: the secure share-link function (deploy the share page first, see below)
+   - `003_freemium.sql`: **only** when you turn freemium on ([docs/FREEMIUM.md](docs/FREEMIUM.md))
 3. Go to **Project Settings → API** and copy your **Project URL** and **anon/public key**
-4. Open `lib/supabase.js` and put them in at the top:
+4. Open `lib/config.js` and put them in at the top:
    ```js
    export const SUPABASE_URL      = 'https://your-project.supabase.co';
    export const SUPABASE_ANON_KEY = 'your-anon-key';
@@ -88,9 +105,9 @@ They don't need the extension. They just open the link in their browser and see 
 Option A — drag the `share/` folder to [netlify.com](https://netlify.com) (free, takes 30 seconds)\
 Option B — push it to a GitHub repo and enable GitHub Pages
 
-Once deployed, open `popup.js` and update this line with the URL you got:
+Once deployed, open `lib/config.js` and update this line with the URL you got:
 ```js
-return { sharePageUrl: 'https://your-deployed-url.netlify.app' };
+export const SHARE_PAGE_URL = 'https://your-deployed-url.netlify.app';
 ```
 
 Also add your Supabase credentials to the two lines at the bottom of `share/index.html` (same URL and key as above).
@@ -117,20 +134,26 @@ Hit the ✕ button on any item in the popup to remove it.
 
 ```
 shay-li-extension/
-├── manifest.json          Extension config
-├── popup.html             The popup UI
-├── popup.css              Styles for the popup
-├── popup.js               Popup logic — auth, cart, sharing
-├── content.js             Runs on every page, scrapes product info
-├── background.js          Service worker for stock checking
+├── manifest.json            Extension config
+├── popup.html / .css / .js  The toolbar popup: auth, add item, list, sharing
+├── cart.html / .css / .js   Full-page view of the list
+├── content.js               Runs on every page, scrapes product info
+├── background.js            Service worker, stock checking every 6h
 ├── lib/
-│   └── supabase.js        Thin REST client for Supabase
+│   ├── config.js            URLs, keys and feature flags (one place)
+│   ├── supabase.js          Thin REST client for Supabase (auth + db + rpc)
+│   ├── cart-api.js          Cart/item queries used by popup + full page
+│   ├── plan.js              Free vs Pro lookup (freemium)
+│   └── utils.js             Formatting, escaping, sorting helpers
 ├── share/
-│   └── index.html         The public wishlist page friends visit
+│   └── index.html           The public wishlist page friends visit
+├── supabase/                SQL migrations, run in order
 ├── icons/
-│   ├── generate-icons.html
-│   ├── icon16.png
-│   ├── icon48.png
-│   └── icon128.png
-└── supabase-schema.sql    SQL to set up the database
+└── docs/                    Architecture, freemium design, git guide
 ```
+
+---
+
+## What I'm working on
+
+See [ROADMAP.md](ROADMAP.md). Next up: editing saved items, a "someone's already buying this" reservation on the share page, and Stripe payments for Pro.
