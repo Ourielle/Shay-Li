@@ -4,6 +4,12 @@
 (function () {
   'use strict';
 
+  // The popup re-injects this file with chrome.scripting.executeScript, and the
+  // manifest already injects it on page load. Without this guard every popup
+  // open would add another message listener and another MutationObserver.
+  if (window.__shayLiLoaded) return;
+  window.__shayLiLoaded = true;
+
   // ── Product detection ────────────────────────────────────────────────────────
 
   function scrapeProduct() {
@@ -81,6 +87,8 @@
             else if (text.includes('€')) product.currency = 'EUR';
             else if (text.includes('£')) product.currency = 'GBP';
             else if (text.includes('₪')) product.currency = 'ILS';
+            // TODO(you): add more currencies here (¥ → JPY, CA$ → CAD, A$ → AUD).
+            // Careful: check "CA$"/"A$" *before* plain "$". See ROADMAP.md, task 1.
             break;
           }
         }
@@ -237,7 +245,7 @@
 
   if (isProductPage()) injectButton();
 
-  // Re-check on SPA navigation
+  // Re-check on SPA navigation (sites like Zara/ASOS change the URL without a reload)
   let lastUrl = location.href;
   new MutationObserver(() => {
     if (location.href !== lastUrl) {
